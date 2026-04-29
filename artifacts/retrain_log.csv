@@ -1,0 +1,4 @@
+timestamp_utc,precision,recall,f1,previous_f1,status
+2026-04-28T08:22:34.966899+00:00,1.0,1.0,1.0,1.0,kept_old_model
+2026-04-28T08:55:20.365710+00:00,1.0,1.0,1.0,1.0,kept_old_model
+2026-04-29T06:33:02.905729+00:00,1.0,1.0,1.0,1.0,kept_old_model

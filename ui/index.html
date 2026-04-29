@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Farmer Duplicate Checker</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; background: #f6f7fb; }
+    h1 { margin-bottom: 8px; }
+    .sub { color: #555; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; }
+    .card h2 { margin-top: 0; font-size: 18px; }
+    .field { margin-bottom: 10px; }
+    label { display: block; font-size: 12px; color: #555; margin-bottom: 4px; }
+    input { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+    button {
+      margin-top: 16px; padding: 10px 16px; border: none; border-radius: 6px;
+      background: #2563eb; color: #fff; cursor: pointer; font-weight: 600;
+    }
+    button:hover { background: #1d4ed8; }
+    .result { margin-top: 16px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; }
+    .ok { color: #065f46; }
+    .warn { color: #92400e; }
+    .err { color: #991b1b; }
+    pre { white-space: pre-wrap; word-wrap: break-word; background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>Farmer Duplicate Checker</h1>
+  <div class="sub">Enter two farmer registrations and check if they are likely duplicates.</div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Farmer A</h2>
+      <div class="field"><label>Name</label><input id="a_name" value="Champa Devi Bind"></div>
+      <div class="field"><label>PAN</label><input id="a_pan" value="FXRRY3297O"></div>
+      <div class="field"><label>Phone</label><input id="a_phone" value="9545552363"></div>
+      <div class="field"><label>Khata Number</label><input id="a_khata_number" value="KT/234/C"></div>
+      <div class="field"><label>Survey Number</label><input id="a_survey_number" value="9777"></div>
+      <div class="field"><label>Area (acres)</label><input id="a_area_acres" type="number" step="0.01" value="1.54"></div>
+      <div class="field"><label>Centroid Latitude</label><input id="a_centroid_lat" type="number" step="0.000001" value="21.872988"></div>
+      <div class="field"><label>Centroid Longitude</label><input id="a_centroid_lon" type="number" step="0.000001" value="85.750362"></div>
+    </div>
+
+    <div class="card">
+      <h2>Farmer B</h2>
+      <div class="field"><label>Name</label><input id="b_name" value="Champa Bind"></div>
+      <div class="field"><label>PAN</label><input id="b_pan" value="FXRRY3297O"></div>
+      <div class="field"><label>Phone</label><input id="b_phone" value="9545552363"></div>
+      <div class="field"><label>Khata Number</label><input id="b_khata_number" value="KT/234/C"></div>
+      <div class="field"><label>Survey Number</label><input id="b_survey_number" value="9777"></div>
+      <div class="field"><label>Area (acres)</label><input id="b_area_acres" type="number" step="0.01" value="1.54"></div>
+      <div class="field"><label>Centroid Latitude</label><input id="b_centroid_lat" type="number" step="0.000001" value="21.872988"></div>
+      <div class="field"><label>Centroid Longitude</label><input id="b_centroid_lon" type="number" step="0.000001" value="85.750362"></div>
+    </div>
+  </div>
+
+  <button id="checkBtn">Check Duplicate</button>
+
+  <div class="result">
+    <div id="summary">Result will appear here.</div>
+    <h3>Raw API Response</h3>
+    <pre id="raw">{}</pre>
+  </div>
+
+  <script>
+    function val(id) {
+      return document.getElementById(id).value;
+    }
+    function numOrNull(id) {
+      const v = val(id).trim();
+      if (v === "") return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    }
+    function buildFarmer(prefix) {
+      return {
+        name: val(prefix + "_name"),
+        pan: val(prefix + "_pan"),
+        phone: val(prefix + "_phone"),
+        khata_number: val(prefix + "_khata_number"),
+        survey_number: val(prefix + "_survey_number"),
+        area_acres: numOrNull(prefix + "_area_acres"),
+        centroid_lat: numOrNull(prefix + "_centroid_lat"),
+        centroid_lon: numOrNull(prefix + "_centroid_lon")
+      };
+    }
+
+    async function checkDuplicate() {
+      const payload = {
+        farmer_a: buildFarmer("a"),
+        farmer_b: buildFarmer("b")
+      };
+      const summaryEl = document.getElementById("summary");
+      const rawEl = document.getElementById("raw");
+
+      summaryEl.textContent = "Checking...";
+      summaryEl.className = "";
+      rawEl.textContent = JSON.stringify(payload, null, 2);
+
+      try {
+        const resp = await fetch("/check-duplicate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await resp.json();
+        rawEl.textContent = JSON.stringify(data, null, 2);
+        if (!resp.ok) {
+          summaryEl.textContent = "Request failed. See raw response for details.";
+          summaryEl.className = "err";
+          return;
+        }
+        const status = data.is_duplicate ? "DUPLICATE" : "NOT DUPLICATE";
+        const cls = data.is_duplicate ? "warn" : "ok";
+        summaryEl.textContent = `${status} | confidence=${data.confidence} | recommendation=${data.recommendation}`;
+        summaryEl.className = cls;
+      } catch (e) {
+        summaryEl.textContent = "Network/API error. Ensure server is running.";
+        summaryEl.className = "err";
+      }
+    }
+
+    document.getElementById("checkBtn").addEventListener("click", checkDuplicate);
+  </script>
+</body>
+</html>
